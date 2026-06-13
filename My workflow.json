@@ -1,0 +1,349 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4f82b7c1-7583-4055-a8ca-5c85c3f18728",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1HSYpSp-mNcnHZQIluR8nawWV8fsMwqzrox2wPoC5I8g",
+          "mode": "list",
+          "cachedResultName": "swiggy_customer_data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HSYpSp-mNcnHZQIluR8nawWV8fsMwqzrox2wPoC5I8g/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 82978486,
+          "mode": "list",
+          "cachedResultName": "swiggy_customer_data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HSYpSp-mNcnHZQIluR8nawWV8fsMwqzrox2wPoC5I8g/edit#gid=82978486"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        0
+      ],
+      "id": "8838ddda-1026-46b0-9769-0eca3e903ddb",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fGNb1ZTOOLlVRyxk",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nlet passCount = 0;\nlet failCount = 0;\nlet failedRecords = [];\n\n// Count customer IDs for duplicate detection\nconst idCounts = {};\n\nfor (const item of items) {\n    const id = item.json.customer_id;\n\n    if (id !== null && id !== undefined && id !== \"\") {\n        idCounts[id] = (idCounts[id] || 0) + 1;\n    }\n}\n\n// Validate all records\nfor (const item of items) {\n\n    const row = item.json;\n    let errors = [];\n\n    // Null Customer ID\n    if (\n        row.customer_id === null ||\n        row.customer_id === undefined ||\n        row.customer_id === \"\"\n    ) {\n        errors.push(\"Customer ID contains null\");\n    }\n\n    // Invalid Age\n    if (Number(row.age) < 18) {\n        errors.push(\"Invalid age found\");\n    }\n\n    // Duplicate Customer ID\n    if (\n        row.customer_id &&\n        idCounts[row.customer_id] > 1\n    ) {\n        errors.push(`Duplicate customer ID: ${row.customer_id}`);\n    }\n\n    // Count results\n    if (errors.length > 0) {\n        failCount++;\n\n        failedRecords.push({\n            customer_id: row.customer_id,\n            age: row.age,\n            errors: errors.join(\", \")\n        });\n    } else {\n        passCount++;\n    }\n}\n\n// Final validation status\nconst validation_status = failCount === 0 ? \"PASS\" : \"FAIL\";\n\n// Return ONLY ONE ITEM\nreturn [{\n    json: {\n        validation_status,\n        totalRecords: items.length,\n        passedRecords: passCount,\n        failedRecords: failCount,\n        failedDetails: failedRecords.slice(0, 20),\n\n        message: `📊 Customer Validation Report\n\nTotal Records: ${items.length}\n✅ Passed: ${passCount}\n❌ Failed: ${failCount}\n\nValidation Status: ${validation_status}`\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "dd72a54f-7738-4d76-a03e-5871ff092cae",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "40fbbc64-0fc4-4ee1-8845-a58035d109f5",
+              "leftValue": "{{ $json[\"validation_status\"] }}",
+              "rightValue": "PASS",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        624,
+        0
+      ],
+      "id": "9fb62701-b5b8-490c-ad90-a31ebb2a8a2e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BA65TRF9P",
+          "mode": "list",
+          "cachedResultName": "new-channel"
+        },
+        "text": "All Pass  👏🏼Good Work",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "d4fedc4d-2e92-4dfc-a354-34c7cb8021f7",
+      "name": "Send a message",
+      "webhookId": "268d1571-edd0-478c-92af-2167f1abb63c",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "lf95VC53IwsbjJXC",
+          "name": "Slack OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node\n\nconst seenIds = new Set();\nconst duplicateIds = new Set();\n\n// Detect duplicates\nfor (const item of $input.all()) {\n  const row = item.json;\n\n  if (row.customer_id !== null && row.customer_id !== undefined) {\n    const idStr = String(row.customer_id);\n\n    if (seenIds.has(idStr)) {\n      duplicateIds.add(idStr);\n    } else {\n      seenIds.add(idStr);\n    }\n  }\n}\n\nlet failedRecords = [];\nlet passCount = 0;\nlet failCount = 0;\n\n// Validate records\nfor (const item of $input.all()) {\n\n  const row = item.json;\n  const errors = [];\n\n  // Null Customer ID\n  if (!row.customer_id && row.customer_id !== 0) {\n    errors.push(\"Customer ID is null/empty\");\n  }\n\n  // Invalid Age\n  if (Number(row.age) < 18) {\n    errors.push(\"Invalid age found\");\n  }\n\n  // Duplicate Customer ID\n  if (duplicateIds.has(String(row.customer_id))) {\n    errors.push(`Duplicate customer ID: ${row.customer_id}`);\n  }\n\n  if (errors.length > 0) {\n    failCount++;\n\n    failedRecords.push({\n      customer_id: row.customer_id,\n      age: row.age,\n      errors: errors.join(\", \")\n    });\n\n  } else {\n    passCount++;\n  }\n}\n\n// Return ONE item only\nreturn [{\n  json: {\n    validation_status: failCount > 0 ? \"FAIL\" : \"PASS\",\n    total_records: passCount + failCount,\n    passed_records: passCount,\n    failed_records: failCount,\n    failed_details: failedRecords.slice(0, 20)\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        176
+      ],
+      "id": "7d77ecf9-83a7-432e-9541-33cddaa1b7e9",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "78145e5d-3a74-42e0-9c9f-32f7f0cb1f32",
+              "leftValue": "={{ $json[\"prediction\"] }} ",
+              "rightValue": "1",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1088,
+        176
+      ],
+      "id": "f70254c8-724f-42dd-86d0-64a3a09df270",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are a validation assistant and customer support agent combined. \n1. Review the input JSON fields: validation_status, failed_details, and prediction. \n2. Classify the record as 'Valid' or 'Invalid' based on validation_status and prediction. \n3. If invalid, summarize the errors from failed_details in clear technical language. \n4. Generate a short, polite customer-facing message explaining the issue and suggesting how to fix it (under 3 sentences). \n5. Finally, output a structured JSON object with the following fields:\n   - validation_status\n   - classification (Valid/Invalid)\n   - summary_message (technical explanation of errors)\n   - customer_message (polite explanation for end-user)\n   - suggested_fix\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1376,
+        192
+      ],
+      "id": "3811d508-165e-4123-b7cb-8965aac93a98",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.1-8b-instant",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        416
+      ],
+      "id": "3a2517a2-5c2f-412e-87ad-c3de91f0fe76",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "hyUNL0YE9Yfg6osm",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "shakshimalvi3@gmail.com",
+        "subject": "Validation Result – Customer Record",
+        "emailType": "text",
+        "message": "Hello,  Your record could not be processed because the Customer ID is missing.  Please update your information with a valid Customer ID so we can continue.   Thank you, Support Team",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1728,
+        192
+      ],
+      "id": "03782152-27b5-4daf-b99b-a7fcb5923260",
+      "name": "Send a message1",
+      "webhookId": "777bf942-0771-4317-bebd-9194377ba114",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "7gbSjK8h6bB7UgKk",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "5265c479-6d0d-430a-aa1d-e14634fb559a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ea127068d94097cb433b5a4ec1ee8621628fafa97468b4cad1f597471f4053a4"
+  },
+  "nodeGroups": [],
+  "id": "d7HQULCOBPRRxKCT",
+  "tags": []
+}
